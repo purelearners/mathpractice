@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Learning Hub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #backgroundCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .menu-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .level-btn {
+            padding: 20px;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .level-btn:hover:not(:disabled) {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .level-btn:disabled {
+            background: linear-gradient(135deg, #ccc 0%, #999 100%);
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .level-btn.completed {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .lock-icon {
+            margin-left: 8px;
+            font-size: 1.2em;
+        }
+
+        .quiz-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            display: none;
+            position: relative;
+        }
+
+        .question-box {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 15px;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .question-text {
+            font-size: 2em;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .answer-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.5em;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .submit-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .timer-bubble {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6em;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 5px 20px rgba(245, 87, 108, 0.5);
+            z-index: 10;
+        }
+
+        .timer-label {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 1.2em;
+            font-weight: bold;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .timer-label.show {
+            opacity: 1;
+        }
+
+        .points-animation {
+            position: fixed;
+            font-size: 3em;
+            font-weight: bold;
+            color: #11998e;
+            animation: floatUp 2s ease-out forwards;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-300px) scale(1.5);
+            }
+        }
+
+        .summary-container {
+            max-height: 400px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .summary-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+        }
+
+        .correct {
+            border-left-color: #11998e;
+        }
+
+        .incorrect {
+            border-left-color: #f5576c;
+        }
+
+        .score-display {
+            font-size: 2em;
+            color: #667eea;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .nav-btn {
+            padding: 12px 25px;
+            margin: 5px;
+            font-size: 1em;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .nav-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .next-level-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            width: 100%;
+            margin: 15px 0;
+            padding: 15px;
+            font-size: 1.1em;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .level-indicator {
+            font-size: 1.5em;
+            color: #667eea;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .question-counter {
+            font-size: 1.2em;
+            color: #666;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .placeholder {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.3em;
+        }
+
+        .timer-indicator {
+            text-align: center;
+            font-size: 0.9em;
+            color: #999;
+            margin-top: 10px;
+        }
+
+        .perfect-score-message {
+            text-align: center;
+            font-size: 1.3em;
+            color: #11998e;
+            font-weight: bold;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(17, 153, 142, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="backgroundCanvas"></canvas>
+
+    <div class="container">
+        <!-- Main Menu -->
+        <div id="mainMenu" class="menu-container">
+            <h1>Math Quiz Hub</h1>
+            <p style="color: #666; margin-bottom: 20px; font-size: 1.1em;">Select a Level</p>
+            <div class="level-grid">
+                <button class="level-btn" id="btn-level1" onclick="startQuiz('level1')">Level 1<br><span style="font-size: 0.8em;">Addition & Subtraction<br>(Single Digit)</span></button>
+                <button class="level-btn" id="btn-level2" onclick="startQuiz('level2')" disabled>Level 2<br><span style="font-size: 0.8em;">Addition & Subtraction<br>(2-Digit & 1-Digit)</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level3" onclick="startQuiz('level3')" disabled>Level 3<br><span style="font-size: 0.8em;">Multiplication<br>(Single Digit)</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level1b" onclick="startQuiz('level1b')" disabled>Level 1-B<br><span style="font-size: 0.8em;">Level 1 + 10s Timer</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level2b" onclick="startQuiz('level2b')" disabled>Level 2-B<br><span style="font-size: 0.8em;">Level 2 + 10s Timer</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level3b" onclick="startQuiz('level3b')" disabled>Level 3-B<br><span style="font-size: 0.8em;">Level 3 + 10s Timer</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level4" onclick="startQuiz('level4')" disabled>Level 4<br><span style="font-size: 0.8em;">Addition & Subtraction<br>(2-Digit & 2-Digit)</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level5" onclick="startQuiz('level5')" disabled>Level 5<br><span style="font-size: 0.8em;">Multiplication<br>(2-Digit & 1-Digit)</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level4b" onclick="startQuiz('level4b')" disabled>Level 4-B<br><span style="font-size: 0.8em;">Level 4 + 10s Timer</span><span class="lock-icon">🔒</span></button>
+                <button class="level-btn" id="btn-level5b" onclick="startQuiz('level5b')" disabled>Level 5-B<br><span style="font-size: 0.8em;">Level 5 + 10s Timer</span><span class="lock-icon">🔒</span></button>
+            </div>
+        </div>
+
+        <!-- Math Quiz Container -->
+        <div id="mathQuiz" class="quiz-container">
+            <div class="level-indicator" id="levelIndicator">Level 1</div>
+            <div class="timer-indicator hidden" id="timerIndicator">Timer: 10 seconds per question</div>
+            <div class="question-counter" id="questionCounter">Question 1 of 5</div>
+            <div class="timer-bubble hidden" id="timerBubble">
+                <div class="timer-label" id="timerLabel">TIME UP</div>
+                <span id="timerText">10</span>
+            </div>
+            <div class="question-box" id="questionBox">
+                <div class="question-text" id="questionText"></div>
+                <input type="number" class="answer-input" id="answerInput" placeholder="Enter your answer">
+                <button class="submit-btn" onclick="submitAnswer()">Submit Answer</button>
+            </div>
+            <div id="summaryView" class="hidden">
+                <div class="score-display" id="scoreDisplay"></div>
+                <div class="perfect-score-message hidden" id="perfectScoreMsg">🎉 Perfect Score! 🎉</div>
+                <div class="summary-container" id="summaryContainer"></div>
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="nav-btn next-level-btn hidden" id="nextLevelBtn" onclick="goToNextLevel()">Go to Next Level</button>
+                    <button class="nav-btn hidden" id="retryBtn" onclick="retryLevel()">Retry Level</button>
+                    <button class="nav-btn" onclick="backToMenu()">Back to Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Canvas Background Animation
+        const canvas = document.getElementById('backgroundCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const symbols = ['+', '-', '×', '÷', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '='];
+        const bubbles = [];
+
+        class Bubble {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + 50;
+                this.size = Math.random() * 40 + 30;
+                this.speed = Math.random() * 1 + 0.5;
+                this.symbol = symbols[Math.floor(Math.random() * symbols.length)];
+                this.opacity = Math.random() * 0.5 + 0.3;
+                this.sway = Math.random() * 2 - 1;
+            }
+
+            update() {
+                this.y -= this.speed;
+                this.x += this.sway;
+                
+                if (this.y + this.size < 0) {
+                    this.y = canvas.height + 50;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.font = `${this.size * 0.6}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.symbol, this.x, this.y);
+                
+                ctx.restore();
+            }
+        }
+
+        for (let i = 0; i < 30; i++) {
+            bubbles.push(new Bubble());
+            bubbles[i].y = Math.random() * canvas.height;
+        }
+
+        function animateBackground() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            bubbles.forEach(bubble => {
+                bubble.update();
+                bubble.draw();
+            });
+            requestAnimationFrame(animateBackground);
+        }
+
+        animateBackground();
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Level progression order
+        const levelOrder = [
+            'level1', 'level2', 'level3', 'level1b', 'level2b', 
+            'level3b', 'level4', 'level5', 'level4b', 'level5b'
+        ];
+
+        // Track completed levels
+        let completedLevels = JSON.parse(localStorage.getItem('completedLevels')) || [];
+
+        // Quiz Logic
+        let currentLevel = '';
+        let currentQuestion = 0;
+        let questions = [];
+        let userAnswers = [];
+        let timer;
+        let timeLeft;
+        let totalScore = 0;
+        let totalTime = 0;
+        let hasTimer = false;
+
+        const levelConfigs = {
+            'level1': { name: 'Level 1', type: 'single-addition-subtraction', count: 5, hasTimer: false },
+            'level2': { name: 'Level 2', type: 'two-digit-single-addition-subtraction', count: 5, hasTimer: false },
+            'level3': { name: 'Level 3', type: 'single-multiplication', count: 5, hasTimer: false },
+            'level1b': { name: 'Level 1-B', type: 'single-addition-subtraction', count: 5, hasTimer: true },
+            'level2b': { name: 'Level 2-B', type: 'two-digit-single-addition-subtraction', count: 5, hasTimer: true },
+            'level3b': { name: 'Level 3-B', type: 'single-multiplication', count: 5, hasTimer: true },
+            'level4': { name: 'Level 4', type: 'two-digit-addition-subtraction', count: 5, hasTimer: false },
+            'level5': { name: 'Level 5', type: 'two-digit-single-multiplication', count: 5, hasTimer: false },
+            'level4b': { name: 'Level 4-B', type: 'two-digit-addition-subtraction', count: 5, hasTimer: true },
+            'level5b': { name: 'Level 5-B', type: 'two-digit-single-multiplication', count: 5, hasTimer: true }
+        };
+
+        function unlockNextLevel() {
+            if (currentLevel && !completedLevels.includes(currentLevel)) {
+                completedLevels.push(currentLevel);
+                localStorage.setItem('completedLevels', JSON.stringify(completedLevels));
+            }
+
+            const currentIndex = levelOrder.indexOf(currentLevel);
+            if (currentIndex < levelOrder.length - 1) {
+                const nextLevel = levelOrder[currentIndex + 1];
+                const nextBtn = document.getElementById(`btn-${nextLevel}`);
+                if (nextBtn) {
+                    nextBtn.disabled = false;
+                    nextBtn.classList.add('completed');
+                    const lockIcon = nextBtn.querySelector('.lock-icon');
+                    if (lockIcon) {
+                        lockIcon.textContent = '✓';
+                    }
+                }
+            }
+        }
+
+        function updateButtonStates() {
+            levelOrder.forEach((level, index) => {
+                const btn = document.getElementById(`btn-${level}`);
+                if (!btn) return;
+
+                if (index === 0) {
+                    btn.disabled = false;
+                } else {
+                    const prevLevel = levelOrder[index - 1];
+                    if (completedLevels.includes(prevLevel)) {
+                        btn.disabled = false;
+                        btn.classList.add('completed');
+                        const lockIcon = btn.querySelector('.lock-icon');
+                        if (lockIcon) {
+                            lockIcon.textContent = '✓';
+                        }
+                    } else {
+                        btn.disabled = true;
+                        btn.classList.remove('completed');
+                        const lockIcon = btn.querySelector('.lock-icon');
+                        if (lockIcon) {
+                            lockIcon.textContent = '🔒';
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize button states on page load
+        window.addEventListener('load', updateButtonStates);
+
+        function startQuiz(level) {
+            currentLevel = level;
+            const config = levelConfigs[level];
+            hasTimer = config.hasTimer;
+            
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById('mathQuiz').style.display = 'block';
+            document.getElementById('levelIndicator').textContent = config.name;
+            
+            if (hasTimer) {
+                document.getElementById('timerIndicator').classList.remove('hidden');
+            } else {
+                document.getElementById('timerIndicator').classList.add('hidden');
+            }
+            
+            currentQuestion = 0;
+            totalScore = 0;
+            questions = generateQuestions(config.type, config.count);
+            userAnswers = [];
+            
+            document.getElementById('questionBox').style.display = 'block';
+            document.getElementById('summaryView').classList.add('hidden');
+            
+            showQuestion();
+        }
+
+        function generateQuestions(type, count) {
+            const questions = [];
+            
+            for (let i = 0; i < count; i++) {
+                let question;
+                
+                if (type === 'single-addition-subtraction') {
+                    const num1 = Math.floor(Math.random() * 9) + 1;
+                    const num2 = Math.floor(Math.random() * 9) + 1;
+                    const operation = Math.random() > 0.5 ? '+' : '-';
+                    const answer = operation === '+' ? num1 + num2 : num1 - num2;
+                    question = { num1, num2, operation, answer };
+                }
+                else if (type === 'two-digit-single-addition-subtraction') {
+                    const num1 = Math.floor(Math.random() * 90) + 10;
+                    const num2 = Math.floor(Math.random() * 9) + 1;
+                    const operation = Math.random() > 0.5 ? '+' : '-';
+                    const answer = operation === '+' ? num1 + num2 : num1 - num2;
+                    question = { num1, num2, operation, answer };
+                }
+                else if (type === 'single-multiplication') {
+                    const num1 = Math.floor(Math.random() * 9) + 1;
+                    const num2 = Math.floor(Math.random() * 9) + 1;
+                    const answer = num1 * num2;
+                    question = { num1, num2, operation: '×', answer };
+                }
+                else if (type === 'two-digit-addition-subtraction') {
+                    const num1 = Math.floor(Math.random() * 90) + 10;
+                    const num2 = Math.floor(Math.random() * 90) + 10;
+                    const operation = Math.random() > 0.5 ? '+' : '-';
+                    let answer = operation === '+' ? num1 + num2 : num1 - num2;
+                    if (answer < 0) answer = Math.abs(answer);
+                    question = { num1, num2, operation, answer };
+                }
+                else if (type === 'two-digit-single-multiplication') {
+                    const num1 = Math.floor(Math.random() * 90) + 10;
+                    const num2 = Math.floor(Math.random() * 9) + 1;
+                    const answer = num1 * num2;
+                    question = { num1, num2, operation: '×', answer };
+                }
+                
+                questions.push(question);
+            }
+            
+            return questions;
+        }
+
+        function showQuestion() {
+            if (currentQuestion >= questions.length) {
+                showSummary();
+                return;
+            }
+            
+            const q = questions[currentQuestion];
+            document.getElementById('questionCounter').textContent = `Question ${currentQuestion + 1} of ${questions.length}`;
+            document.getElementById('questionText').textContent = `${q.num1} ${q.operation} ${q.num2} = ?`;
+            document.getElementById('answerInput').value = '';
+            document.getElementById('answerInput').focus();
+            
+            if (hasTimer) {
+                totalTime = 10;
+                timeLeft = totalTime;
+                document.getElementById('timerBubble').classList.remove('hidden');
+                startTimer();
+            } else {
+                document.getElementById('timerBubble').classList.add('hidden');
+                clearInterval(timer);
+            }
+        }
+
+        function updateTimerPosition() {
+            const timerBubble = document.getElementById('timerBubble');
+            const questionBox = document.getElementById('questionBox');
+            
+            if (!questionBox) return;
+            
+            const boxRect = questionBox.getBoundingClientRect();
+            const boxWidth = boxRect.width;
+            const boxHeight = boxRect.height;
+            const boxLeft = boxRect.left;
+            const boxTop = boxRect.top;
+            
+            const perimeter = 2 * (boxWidth + boxHeight);
+            const progress = (totalTime - timeLeft) / totalTime;
+            const distance = progress * perimeter;
+            
+            let posX, posY;
+            
+            if (distance < boxWidth) {
+                // Top side
+                posX = boxLeft + distance;
+                posY = boxTop;
+            } else if (distance < boxWidth + boxHeight) {
+                // Right side
+                posX = boxLeft + boxWidth;
+                posY = boxTop + (distance - boxWidth);
+            } else if (distance < 2 * boxWidth + boxHeight) {
+                // Bottom side
+                posX = boxLeft + boxWidth - (distance - boxWidth - boxHeight);
+                posY = boxTop + boxHeight;
+            } else {
+                // Left side
+                posX = boxLeft;
+                posY = boxTop + boxHeight - (distance - 2 * boxWidth - boxHeight);
+            }
+            
+            timerBubble.style.left = (posX - 35) + 'px';
+            timerBubble.style.top = (posY - 35) + 'px';
+            
+            const timerLabel = document.getElementById('timerLabel');
+            if (timeLeft <= 2) {
+                timerLabel.classList.add('show');
+            } else {
+                timerLabel.classList.remove('show');
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timer);
+            document.getElementById('timerText').textContent = timeLeft;
+            updateTimerPosition();
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timerText').textContent = timeLeft;
+                updateTimerPosition();
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    submitAnswer(true);
+                }
+            }, 1000);
+        }
+
+        function submitAnswer(timedOut = false) {
+            clearInterval(timer);
+            
+            const userAnswer = timedOut ? null : parseInt(document.getElementById('answerInput').value);
+            const correctAnswer = questions[currentQuestion].answer;
+            const isCorrect = userAnswer === correctAnswer;
+            const points = isCorrect ? 1 : 0;
+            
+            userAnswers.push({
+                question: `${questions[currentQuestion].num1} ${questions[currentQuestion].operation} ${questions[currentQuestion].num2}`,
+                userAnswer: timedOut ? 'Time Out' : (userAnswer !== null ? userAnswer : 'No Answer'),
+                correctAnswer,
+                points,
+                timedOut
+            });
+            
+            totalScore += points;
+            showPointsAnimation(points);
+            
+            currentQuestion++;
+            setTimeout(() => showQuestion(), 1500);
+        }
+
+        function showPointsAnimation(points) {
+            const animation = document.createElement('div');
+            animation.className = 'points-animation';
+            animation.textContent = points > 0 ? '+1' : '0';
+            animation.style.left = '50%';
+            animation.style.top = '50%';
+            animation.style.color = points > 0 ? '#11998e' : '#f5576c';
+            document.body.appendChild(animation);
+            
+            setTimeout(() => animation.remove(), 2000);
+        }
+
+        function showSummary() {
+            document.getElementById('questionBox').style.display = 'none';
+            document.getElementById('timerBubble').classList.add('hidden');
+            document.getElementById('summaryView').classList.remove('hidden');
+            
+            const levelScore = userAnswers.reduce((sum, ans) => sum + ans.points, 0);
+            const totalQuestions = userAnswers.length;
+            document.getElementById('scoreDisplay').textContent = `Score: ${levelScore}/${totalQuestions}`;
+            
+            const summaryHTML = userAnswers.map((ans, idx) => `
+                <div class="summary-item ${ans.points > 0 ? 'correct' : 'incorrect'}">
+                    <strong>Q${idx + 1}:</strong> ${ans.question} = ?<br>
+                    <strong>Your Answer:</strong> ${ans.userAnswer}<br>
+                    <strong>Correct Answer:</strong> ${ans.correctAnswer}<br>
+                    <strong>Points:</strong> ${ans.points}${ans.timedOut ? ' (Timed Out)' : ''}
+                </div>
+            `).join('');
+            
+            document.getElementById('summaryContainer').innerHTML = summaryHTML;
+
+            // Check for perfect score
+            const isPerfectScore = levelScore === totalQuestions;
+
+            if (isPerfectScore) {
+                // Perfect score - show only "Go to Next Level" button
+                document.getElementById('perfectScoreMsg').classList.remove('hidden');
+                document.getElementById('nextLevelBtn').classList.remove('hidden');
+                document.getElementById('retryBtn').classList.add('hidden');
+                
+                // Unlock next level
+                unlockNextLevel();
+            } else {
+                // Not perfect score - show "Retry Level" button but hide "Go to Next Level"
+                document.getElementById('perfectScoreMsg').classList.add('hidden');
+                document.getElementById('nextLevelBtn').classList.add('hidden');
+                document.getElementById('retryBtn').classList.remove('hidden');
+            }
+        }
+
+        function goToNextLevel() {
+            const currentIndex = levelOrder.indexOf(currentLevel);
+            if (currentIndex < levelOrder.length - 1) {
+                const nextLevel = levelOrder[currentIndex + 1];
+                startQuiz(nextLevel);
+            }
+        }
+
+        function retryLevel() {
+            startQuiz(currentLevel);
+        }
+
+        function backToMenu() {
+            document.getElementById('mainMenu').style.display = 'block';
+            document.getElementById('mathQuiz').style.display = 'none';
+            clearInterval(timer);
+            updateButtonStates();
+        }
+
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && document.getElementById('mathQuiz').style.display === 'block' && 
+                document.getElementById('questionBox').style.display !== 'none') {
+                submitAnswer();
+            }
+        });
+    </script>
+</body>
+</html>
